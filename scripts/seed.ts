@@ -2,7 +2,7 @@ import { db } from '../src/lib/db';
 import bcrypt from 'bcryptjs';
 
 /**
- * Seed the database with:
+ * Seed hosted Postgres (Vercel Neon) with:
  *  - one demo company (generic services) + default admin user
  *  - demo inquiries (leads) so the preview can be click-tested without real data
  *  - demo quotes

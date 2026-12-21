@@ -10,7 +10,6 @@ const eslintConfig = [
       'next-env.d.ts',
       'AgenticCRM/**',
       'scripts/**',
-      'supabase/**',
     ],
   },
   ...nextConfig,

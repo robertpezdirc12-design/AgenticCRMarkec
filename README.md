@@ -1,6 +1,6 @@
 # AgenticCRM — Slovenian AI-powered CRM MVP
 
-Single Next.js app (dashboard + API routes) hosted on Vercel, with a hosted Supabase PostgreSQL database. UI in Slovenian.
+Single Next.js app (dashboard + API routes) deployed on Vercel, with a hosted free Postgres (Vercel Neon) for production data. UI in Slovenian. MVP includes a no-registration demo page (`/demo`) with in-code demo data + interactive localStorage-backed flow (no DB needed).
 
 ## Scope (MVP)
 
@@ -11,15 +11,15 @@ Single Next.js app (dashboard + API routes) hosted on Vercel, with a hosted Supa
 - AI-assisted chat: guided inquiry (kaj / kje / kdaj / ime / telefon), reply & offer drafts — **nothing auto-sends**, every action requires human confirmation
 - Analytics (KPIs, charts, revenue)
 - Settings (company profile, services/cenik, AI prompt)
-- Public read-only demo page at `/demo` (no registration)
+- Public read-write-in-localStorage demo page at `/demo` (no registration, safe without a database)
 
-Out of scope / removed: WhatsApp, worker, Redis/BullMQ, Grafana/Loki/Prometheus/Traefik, payments, broadcast campaigns.
+Out of scope / removed: WhatsApp, worker, Redis/BullMQ, Grafana/Loki/Prometheus/Traefik, payments, broadcast campaigns, NestJS coexistence.
 
 ## Stack
 
 - Next.js 16 (Turbopack) + React 19 + TypeScript, `src/app` router
 - Tailwind CSS 3 + lucide-react, recharts, sonner, zustand, @tanstack/react-query
-- PostgreSQL via `pg` (hosted Supabase) — migrations in `supabase/migrations/`
+- PostgreSQL via `pg` (Neon free via Vercel / any Postgres) — schema in `migrations/0001_init.sql`
 - AI providers (env-var only): `anthropic` | `openai` | `gemini`
 - Auth: bcryptjs + jose (HS256 JWT)
 - Tests: vitest + @testing-library/react
@@ -34,8 +34,10 @@ npm run dev
 ```
 
 - App at `http://localhost:3000`
-- Demo (no login): `/demo`
-- Login: `/login` (seeded admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`)
+- Demo (no login): `/demo` — works fully without a database (localStorage-backed)
+- Login: `/login` (seeded admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`) — redirects to the dashboard
+
+Without `DATABASE_URL` the dashboard pages show a fetch error, but `/demo` and `/login` still work — that is the supported "MVP test" path when no free hosted Postgres is wired yet.
 
 ## Scripts
 
@@ -52,16 +54,18 @@ npm run dev
 
 See `.env.local.example`: `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME`, `COMPANY_NAME`, `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `DEMO_ENABLED`.
 
-## Database
+## Database (free hosted Postgres)
 
-Migrations: `supabase/migrations/0001_init.sql` — run against the hosted Supabase project (direct connection string). The seed script is idempotent and safe to re-run.
+- Schema: `migrations/0001_init.sql` — run against the Vercel-hosted Neon Postgres (SQL editor) — idempotent, safe to re-run.
+- Seed: `npm run seed` (idempotent).
+- Without a configured `DATABASE_URL`, the app still runs `/demo` and `/login` (the supported MVP test path).
+- Postgres free tier costs money only after the free envelope — no payment card required for MVP.
 
 ## Deployment (Vercel)
 
 1. New Vercel project from this repo (framework: Next.js).
 2. Set env vars per `.env.local.example` (production + preview) — never commit them.
-3. Run the migration + seed once (against the hosted Supabase) before the app can serve real data.
-4. Deploy preview for the working branch; do not merge to `main` without confirmation.
+3. Redeploy. `main` in this repo is untouched until a PR/merge is confirmed by Robert.
 
 ## Notes
 

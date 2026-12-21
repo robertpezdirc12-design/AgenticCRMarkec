@@ -1,6 +1,6 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- AgenticCRM MVP — initial schema
--- Run manually against hosted Supabase / any PostgreSQL (direct connection).
+-- Run manually against hosted PostgreSQL (Vercel Neon free tier / any Postgres).
 -- Idempotent: safe to re-run.
 -- ─────────────────────────────────────────────────────────────────────────────
 
