@@ -70,7 +70,7 @@ export default function LoginPage() {
 
           <form onSubmit={onSubmit} className="space-y-4">
             <label className="block">
-              <span className="text-xs font-medium text-zinc-700">Email</span>
+              <span className="text-xs font-medium text-zinc-700">E-pošta</span>
               <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-zinc-300 focus-within:border-zinc-900 px-3 h-10">
                 <Mail className="w-4 h-4 text-zinc-400" />
                 <input

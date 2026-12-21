@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, TrendingUp, Receipt, RotateCcw, Check } from 'lucide-react';
 import { LEAD_STATUS_LABELS, QUOTE_STATUS_LABELS, formatMinor } from '@/lib/utils';
+import { cycle } from '@/lib/demo-cycle';
 
 const LEAD_FLOW = ['NEW', 'CONTACTED', 'QUALIFIED', 'QUOTE_SENT', 'WON'] as const;
 const QUOTE_FLOW = ['DRAFT', 'SENT', 'ACCEPTED'] as const;
@@ -25,11 +26,6 @@ const DEFAULT_QUOTES: DemoQuote[] = [
   { number: 'PON-2026-0141', title: 'Servis kotla', status: 'ACCEPTED', total: 8900 },
   { number: 'PON-2026-0140', title: 'Prenova kuhinje', status: 'DRAFT', total: 48900 },
 ];
-
-function cycle<T extends string>(flow: readonly T[], current: string): T {
-  const idx = flow.indexOf(current as T);
-  return idx === -1 ? flow[0] : flow[(idx + 1) % flow.length];
-}
 
 const STATUS_STYLE: Record<string, string> = {
   NEW: 'bg-sky-50 text-sky-700 ring-sky-200',
@@ -102,7 +98,7 @@ export default function DemoPage() {
 
       <section className="max-w-6xl mx-auto px-6 py-10">
         <div className="max-w-2xl">
-          <h1 className="text-3xl font-semibold tracking-tight">Slovenian AI CRM za mala podjetja</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Slovenski AI CRM za mala podjetja</h1>
           <p className="text-sm text-zinc-500 mt-3 leading-relaxed">
             Klepet → povpraševanje → statusi → osnutek odgovora/ponudbe. <strong>Nobena stvar se ne pošlje samodejno</strong> — človek potrdi.
           </p>
@@ -120,29 +116,33 @@ export default function DemoPage() {
           <div className="rounded-xl bg-zinc-900 text-white p-4"><div className="text-[11px] uppercase tracking-wide opacity-70">Povpraševanja</div><div className="text-2xl font-semibold mt-1 tabular-nums">{kpi.total}</div></div>
           <div className="rounded-xl border border-zinc-200 bg-white p-4"><div className="text-[11px] uppercase tracking-wide text-zinc-500">Nova</div><div className="text-2xl font-semibold mt-1 tabular-nums">{kpi.fresh}</div></div>
           <div className="rounded-xl border border-zinc-200 bg-white p-4"><div className="text-[11px] uppercase tracking-wide text-zinc-500">Pridobljena</div><div className="text-2xl font-semibold mt-1 tabular-nums">{kpi.won}</div></div>
-          <div className="rounded-xl border border-zinc-200 bg-white p-4"><div className="text-[11px] uppercase tracking-wide text-zinc-500">Sprejete ponudbe</div><div className="text-2xl font-semibold mt-1 tabular-nums">{formatMinor(kpi.revenue)}</div></div>
+          <div className="rounded-xl border border-zinc-200 bg-white p-4"><div className="text-[11px] uppercase tracking-wide text-zinc-500">Vrednost sprejetih ponudb</div><div className="text-2xl font-semibold mt-1 tabular-nums">{formatMinor(kpi.revenue)}</div></div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="rounded-xl border border-zinc-200 bg-white p-5">
             <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><TrendingUp className="w-4 h-4" /> Demo povpraševanja</h2>
-            <p className="text-[11px] text-zinc-400 mb-3">Kliknite status, da ga napredujete: Nov → Obveščen → Kvalificiran → Poslano → Pridobljeno.</p>
+            <p className="text-[11px] text-zinc-400 mb-3">Kliknite status, da ga napredujete: Nov → Obveščen → Kvalificiran → Poslano → Pridobljeno. Končni status ni reverzibilen — potrdite z reset.</p>
             <ul className="divide-y divide-zinc-100">
-              {leads.map((l) => (
+              {leads.map((l) => {
+                const terminal = l.status === 'WON';
+                return (
                 <li key={l.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-sm font-medium truncate">{l.title}</div>
                     <div className="text-[11px] text-zinc-400">{l.contact} · {l.time} · {formatMinor(l.estimated)}</div>
                   </div>
                   <button
-                    onClick={() => advanceLead(l.id)}
-                    className={`text-[10px] font-medium rounded-md px-2.5 py-1 ring-1 transition-colors hover:brightness-95 ${STATUS_STYLE[l.status] ?? 'bg-zinc-50 text-zinc-600 ring-zinc-200'}`}
-                    title="Kliknite za naslednji status"
+                    onClick={() => !terminal && advanceLead(l.id)}
+                    disabled={terminal}
+                    className={`text-[10px] font-medium rounded-md px-2.5 py-1 ring-1 transition-colors ${terminal ? 'cursor-default opacity-90' : 'hover:brightness-95'} ${STATUS_STYLE[l.status] ?? 'bg-zinc-50 text-zinc-600 ring-zinc-200'}`}
+                    title={terminal ? 'Končni status — nikoli se ne zavrti nazaj brez potrditve' : 'Kliknite za naslednji status'}
                   >
                     {LEAD_STATUS_LABELS[l.status] ?? l.status}
                   </button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
             <div className="mt-3 flex items-center gap-1.5 text-[11px] text-emerald-600">
               <Check className="w-3.5 h-3.5" /> Nobena stvar se ne pošlje — potrdite jo sami.
@@ -151,9 +151,11 @@ export default function DemoPage() {
 
           <div className="rounded-xl border border-zinc-200 bg-white p-5">
             <h2 className="text-sm font-semibold mb-1 flex items-center gap-2"><Receipt className="w-4 h-4" /> Demo ponudbe</h2>
-            <p className="text-[11px] text-zinc-400 mb-3">Kliknite status, da ga napredujete: Osnutek → Poslana → Sprejeta.</p>
+            <p className="text-[11px] text-zinc-400 mb-3">Kliknite status, da ga napredujete: Osnutek → Poslana → Sprejeta. Končni status ni reverzibilen — potrdite z reset.</p>
             <ul className="divide-y divide-zinc-100">
-              {quotes.map((q) => (
+              {quotes.map((q) => {
+                const terminal = q.status === 'ACCEPTED';
+                return (
                 <li key={q.number} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-sm font-medium truncate">{q.number} — {q.title}</div>
@@ -162,15 +164,17 @@ export default function DemoPage() {
                   <div className="flex items-center gap-3">
                     <div className="text-sm font-semibold tabular-nums">{formatMinor(q.total)}</div>
                     <button
-                      onClick={() => advanceQuote(q.number)}
-                      className={`text-[10px] font-medium rounded-md px-2.5 py-1 ring-1 transition-colors hover:brightness-95 ${STATUS_STYLE[q.status] ?? 'bg-zinc-50 text-zinc-600 ring-zinc-200'}`}
-                      title="Kliknite za naslednji status"
+                      onClick={() => !terminal && advanceQuote(q.number)}
+                      disabled={terminal}
+                      className={`text-[10px] font-medium rounded-md px-2.5 py-1 ring-1 transition-colors ${terminal ? 'cursor-default opacity-90' : 'hover:brightness-95'} ${STATUS_STYLE[q.status] ?? 'bg-zinc-50 text-zinc-600 ring-zinc-200'}`}
+                      title={terminal ? 'Končni status — nikoli se ne zavrti nazaj brez potrditve' : 'Kliknite za naslednji status'}
                     >
                       {QUOTE_STATUS_LABELS[q.status] ?? q.status}
                     </button>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </div>
         </div>

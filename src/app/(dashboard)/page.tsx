@@ -33,7 +33,7 @@ export default function HomePage() {
         <KpiCard title="Povpraševanja" value={isLoading ? '…' : String(data?.kpi?.totalLeads ?? 0)} accent />
         <KpiCard title="Pridobljena" value={isLoading ? '…' : String(data?.kpi?.wonLeads ?? 0)} />
         <KpiCard title="Ponudbe poslane" value={isLoading ? '…' : String(data?.kpi?.quotesSent ?? 0)} />
-        <KpiCard title="Prihodki" value={isLoading ? '…' : formatMinor(data?.kpi?.revenueMinor ?? 0)} />
+        <KpiCard title="Vrednost sprejetih ponudb" value={isLoading ? '…' : formatMinor(data?.kpi?.revenueMinor ?? 0)} />
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

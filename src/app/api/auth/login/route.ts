@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const email = String(body?.email ?? '').trim().toLowerCase();
     const password = String(body?.password ?? '');
-    if (!email || !password) return badRequest('Email in geslo sta obvezna.');
+    if (!email || !password) return badRequest('E-pošta in geslo sta obvezna.');
 
     const users = await query<{ id: string; company_id: string; email: string; password_hash: string; first_name: string; last_name: string; role: string; is_active: boolean }>(
       'SELECT id, company_id, email, password_hash, first_name, last_name, role, is_active FROM "users" WHERE lower(email) = $1 LIMIT 1',

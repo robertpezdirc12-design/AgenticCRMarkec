@@ -96,7 +96,7 @@ export default function AnalyticsPage() {
           <h2 className="text-sm font-semibold mb-3">Prihodki</h2>
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg bg-zinc-50 p-3">
-              <div className="text-[11px] text-zinc-500">Prihodki (sprejete ponudbe)</div>
+              <div className="text-[11px] text-zinc-500">Vrednost sprejetih ponudb</div>
               <div className="text-lg font-semibold tabular-nums mt-1">{formatMinor(kpi.revenueMinor ?? 0)}</div>
             </div>
             <div className="rounded-lg bg-zinc-50 p-3">

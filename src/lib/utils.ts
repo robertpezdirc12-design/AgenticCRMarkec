@@ -5,14 +5,23 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+const SLOVENIAN_EUR = (currency = 'EUR') =>
+  new Intl.NumberFormat('sl-SI', {
+    style: 'currency',
+    currency,
+    useGrouping: true,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
 export function formatCurrency(amount: number, currency = 'EUR'): string {
   const value = Math.abs(amount) < 1 ? amount : amount / 100;
-  return new Intl.NumberFormat('sl-SI', { style: 'currency', currency }).format(value);
+  return SLOVENIAN_EUR(currency).format(value);
 }
 
 /** Format a minor-units (cents) amount. Use this for quote subtotals/totals. */
 export function formatMinor(amountMinor: number, currency = 'EUR'): string {
-  return new Intl.NumberFormat('sl-SI', { style: 'currency', currency }).format(amountMinor / 100);
+  return SLOVENIAN_EUR(currency).format(amountMinor / 100);
 }
 
 export function formatRelativeTime(date: Date | string): string {

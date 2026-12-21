@@ -81,7 +81,7 @@ export default function CompanySettingsPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
           <label className="block">
-            <span className="text-xs font-medium text-zinc-700">Email</span>
+            <span className="text-xs font-medium text-zinc-700">E-pošta</span>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full h-10 rounded-lg border border-zinc-300 px-3 text-sm focus:outline-none focus:border-zinc-900" />
           </label>
           <label className="block">
