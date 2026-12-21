@@ -42,3 +42,6 @@ next-env.d.ts
 
 # allow the example env template to be committed
 !.env.local.example
+
+# legacy reference clone (not part of the rebuilt app)
+AgenticCRM/
