@@ -154,3 +154,73 @@ export async function runSeed(
     demoQuoteCreated,
   };
 }
+
+// ── Admin reset (password/email update) ─────────────────────────────────────
+// Used by the protected /api/setup route when the admin already exists.
+// Updates the admin password (and email, if a different one was provided)
+// without re-seeding company data. Never touches demo leads/quotes.
+
+/** Thrown when the desired email belongs to a different user in the same company. */
+export class AdminConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AdminConflictError';
+  }
+}
+
+export interface AdminResetRow {
+  id: string;
+  company_id: string;
+  email: string;
+}
+
+export interface AdminResetArgs {
+  /** Desired email. Null/empty keeps the current email. */
+  adminEmail: string | null;
+  /** New password (required). */
+  adminPassword: string;
+  adminFirstName?: string;
+  adminLastName?: string;
+}
+
+export interface AdminResetResult {
+  adminId: string;
+  companyId: string;
+  oldEmail: string;
+  newEmail: string;
+}
+
+export async function resetSuperAdmin(
+  admin: AdminResetRow,
+  args: AdminResetArgs,
+  runner: SeedRunner = defaultRunner,
+): Promise<AdminResetResult> {
+  const passwordHash = await bcrypt.hash(args.adminPassword, 12);
+  const desired = (args.adminEmail ?? '').trim().toLowerCase();
+  const newEmail = desired || admin.email;
+  const firstName = args.adminFirstName?.trim() || 'Admin';
+  const lastName = args.adminLastName?.trim() || 'User';
+
+  if (newEmail !== admin.email) {
+    const conflict = await runner.query(
+      'SELECT id FROM users WHERE company_id = $1 AND lower(email) = $2 AND id <> $3 LIMIT 1',
+      [admin.company_id, newEmail, admin.id],
+    );
+    if (conflict.length) {
+      throw new AdminConflictError('E-pošta je že povezana z drugim uporabnikom v družbi.');
+    }
+  }
+
+  // Refresh tokens are revoked (password change must kill old sessions).
+  await runner.query(
+    `UPDATE users SET password_hash = $1, email = $2, first_name = $3, last_name = $4, role = $5, is_active = true, refresh_token_hash = null, updated_at = now() WHERE id = $6`,
+    [passwordHash, newEmail, firstName, lastName, 'SUPER_ADMIN', admin.id],
+  );
+
+  return {
+    adminId: admin.id,
+    companyId: admin.company_id,
+    oldEmail: admin.email,
+    newEmail,
+  };
+}

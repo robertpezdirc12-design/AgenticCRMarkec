@@ -1,23 +1,31 @@
 import { exec, query } from '@/lib/db';
 import { json, badRequest, unauthorized } from '@/lib/http';
 import { MIGRATION_SQL } from '@/lib/migration-sql';
-import { runSeed } from '@/lib/seed-core';
+import { runSeed, resetSuperAdmin, AdminConflictError } from '@/lib/seed-core';
 import { extractBearer, isValidSetupToken } from '@/lib/setup-token';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
+
+interface ExistingAdminRow {
+  id: string;
+  company_id: string;
+  email: string;
+}
 
 /**
  * POST /api/setup — one-call protected setup.
  *
  * Body: (none). Headers: Authorization: Bearer <SETUP_TOKEN>
  *
- * - SETUP_TOKEN from env: wrong/missing token → 401
- * - Missing ADMIN_EMAIL / ADMIN_PASSWORD → 400 (no admin is created)
- * - Migration runs idempotently (safe to re-run)
- * - If the admin account already exists → 200 "already_set_up" (self-disable)
- * - Otherwise company + admin + demo data are seeded → 201 "set_up"
+ * - SETUP_TOKEN from env: wrong/missing token → 401 (no migration, nothing created)
+ * - Missing ADMIN_PASSWORD → 400 (no admin is created or updated)
+ * - If the admin already exists → 200 "admin_reset": password (and email, when
+ *   ADMIN_EMAIL differs) is updated from the env. No migration failure, no seed.
+ * - Otherwise (fresh install) → 201 "set_up": company + admin + demo data are seeded.
+ *   Requires ADMIN_EMAIL.
  *
+ * The migration runs idempotently before either path touches the DB.
  * No secrets are ever returned.
  */
 export async function POST(req: Request) {
@@ -33,14 +41,55 @@ export async function POST(req: Request) {
     const adminFirstName = process.env.ADMIN_FIRST_NAME;
     const adminLastName = process.env.ADMIN_LAST_NAME;
 
+    if (!adminPassword.trim()) {
+      return badRequest('ADMIN_PASSWORD ni nastavljen v okoljski spremenljivki — setup ni mogoč.');
+    }
+
+    // ── 1) probe for the admin (table may not exist yet — treat probe errors as /fresh/).
+    let existingAdmin: ExistingAdminRow | null;
+    try {
+      const rows = await query<ExistingAdminRow>(
+        "SELECT id, company_id, email FROM users WHERE role = 'SUPER_ADMIN' ORDER BY created_at ASC LIMIT 1",
+      );
+      existingAdmin = rows[0] ?? null;
+    } catch {
+      existingAdmin = null; // table not migrated yet — fall through to the fresh path (migration runs there).
+    }
+
+    if (existingAdmin) {
+      // ── reset path: password (+ email) is refreshed from env ────────────────
+      try {
+        await exec(MIGRATION_SQL);
+      } catch (err) {
+        console.error('setup migration error', err);
+        return json({ error: 'Napaka pri migraciji baze podatkov.' }, 500);
+      }
+
+      try {
+        const result = await resetSuperAdmin(existingAdmin, {
+          adminEmail: adminEmail || null,
+          adminPassword,
+          adminFirstName,
+          adminLastName,
+        });
+        return json({
+          status: 'admin_reset',
+          message: 'Admin geslo (in e-pošta) posodobljena(o).',
+          email: result.newEmail,
+          emailChanged: result.oldEmail !== result.newEmail,
+        }, 200);
+      } catch (err) {
+        if (err instanceof AdminConflictError) return badRequest(err.message);
+        console.error('setup admin reset error', err);
+        return json({ error: 'Napaka ob ponastavitvi admina.' }, 500);
+      }
+    }
+
+    // ── fresh path: migration + seed ──────────────────────────────────────────
     if (!adminEmail) {
       return badRequest('ADMIN_EMAIL ni nastavljen v okoljski spremenljivki — setup ni mogoč.');
     }
-    if (!adminPassword.trim()) {
-      return badRequest('ADMIN_PASSWORD ni nastavljen v okoljski spremenljivki — setup ni mogoč, zato admin ni ustvarjen.');
-    }
 
-    // ── 1) migration (idempotent) ──────────────────────────────────────────
     try {
       await exec(MIGRATION_SQL);
     } catch (err) {
@@ -48,19 +97,6 @@ export async function POST(req: Request) {
       return json({ error: 'Napaka pri migraciji baze podatkov.' }, 500);
     }
 
-    // ── 2) self-disable: admin already exists? ─────────────────────────────
-    const existingAdmin = await query<{ id: string }>(
-      'SELECT id FROM users WHERE lower(email) = $1 LIMIT 1',
-      [adminEmail],
-    );
-    if (existingAdmin.length) {
-      return json({
-        status: 'already_set_up',
-        message: 'Že nastavljeno — admin uporabnik že obstaja. Setup ni dovoljen ponovno.',
-      }, 200);
-    }
-
-    // ── 3) seed (company + admin + demo data) ──────────────────────────────
     const result = await runSeed({
       companyName,
       adminEmail,
