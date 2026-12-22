@@ -37,6 +37,37 @@ export async function POST(req: Request) {
     );
     if (!conv) return notFound('Pogovor ni bil najden.');
 
+    // Idempotency: this conversation may already have a lead from the
+    // automatic chat flow — return it instead of creating a duplicate.
+    const [metaRow] = await query<{ metadata: unknown }>(
+      'SELECT metadata FROM "conversations" WHERE id = $1 AND company_id = $2 LIMIT 1',
+      [conv.id, payload.companyId],
+    );
+    let existingLeadId: string | null = null;
+    let existingQuoteId: string | null = null;
+    try {
+      const meta = typeof metaRow?.metadata === 'string' ? JSON.parse(metaRow.metadata) : metaRow?.metadata;
+      existingLeadId = (meta?.lead_id as string) ?? null;
+      existingQuoteId = (meta?.quote_id as string) ?? null;
+    } catch { existingLeadId = null; existingQuoteId = null; }
+
+    if (existingLeadId) {
+      const [lead] = await query('SELECT id, title, status, inquiry, created_at FROM "leads" WHERE id = $1 AND company_id = $2 LIMIT 1', [existingLeadId, payload.companyId]);
+      let existingQuote: any = null;
+      if (existingQuoteId) {
+        const [q] = await query('SELECT id, quote_number, status, title, total, currency, description, valid_until, created_at FROM "quotes" WHERE id = $1 LIMIT 1', [existingQuoteId]);
+        if (q) existingQuote = { id: q.id, quoteNumber: q.quote_number, status: q.status, title: q.title, total: q.total, currency: q.currency, description: q.description, validUntil: q.valid_until, createdAt: q.created_at };
+      }
+      return json({
+        ok: true,
+        alreadyExisted: true,
+        lead: lead
+          ? { id: lead.id, title: lead.title, status: lead.status, inquiry: (() => { try { return JSON.parse(lead.inquiry); } catch { return {}; } })(), createdAt: lead.created_at }
+          : null,
+        quote: existingQuote,
+      }, 200);
+    }
+
     // load company
     const [company] = await query<{ id: string; name: string; activity: string; services: unknown; ai_prompt: string | null }>(
       'SELECT id, name, activity, services, ai_prompt FROM "companies" WHERE id = $1 LIMIT 1',

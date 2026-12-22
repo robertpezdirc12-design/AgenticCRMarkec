@@ -7,10 +7,38 @@ import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
+export type AiErrorReason =
+  | 'no_key'
+  | 'unknown_provider'
+  | 'invalid_key'
+  | 'model_not_found'
+  | 'quota'
+  | 'network';
+
 export class AiUnavailableError extends Error {
-  constructor(public reason: 'no_key' | 'unknown_provider' | 'call_failed') {
+  constructor(public reason: AiErrorReason) {
     super('AI je trenutno nedosegljiv.');
   }
+}
+
+/**
+ * Classify a provider/network failure into a safe, secret-free reason code.
+ * Only a small, fixed set of codes is ever propagated to the client response.
+ */
+export function classifyAiError(err: unknown): 'invalid_key' | 'model_not_found' | 'quota' | 'network' {
+  const anyErr = err as { status?: unknown; code?: unknown; message?: unknown } | null | undefined;
+  const status = Number(anyErr?.status ?? anyErr?.code);
+  const message = String(anyErr?.message ?? err ?? '').toLowerCase();
+
+  if (status === 401 || status === 403) return 'invalid_key';
+  if (status === 404) return 'model_not_found';
+  if (status === 429) return 'quota';
+
+  if (message.includes('quota') || message.includes('resource exhausted') || message.includes('rate limit') || message.includes('rate_limit') || message.includes('too many requests') || message.includes('http 429')) return 'quota';
+  if (message.includes('not found') && (message.includes('model') || message.includes('model_not_found') || message.includes('generative_model'))) return 'model_not_found';
+  if (message.includes('api_key') || message.includes('api key') || message.includes('invalid key') || message.includes('incorrect api key') || message.includes('apikey')) return 'invalid_key';
+
+  return 'network';
 }
 
 export const SUPPORTED_PROVIDERS = ['anthropic', 'openai', 'gemini'] as const;
@@ -121,16 +149,16 @@ export async function chat(params: {
       text = res.response.text();
     }
     return { text: text.trim(), provider, model, tokensUsed, latencyMs: Date.now() - started };
-  } catch {
-    throw new AiUnavailableError('call_failed');
+  } catch (err) {
+    throw new AiUnavailableError(classifyAiError(err));
   }
 }
 
-function defaultModelFor(provider: AiProvider): string {
+export function defaultModelFor(provider: AiProvider): string {
   switch (provider) {
     case 'anthropic': return 'claude-sonnet-4-20250514';
     case 'openai': return 'gpt-4o-mini';
-    case 'gemini': return 'gemini-1.5-flash';
+    case 'gemini': return 'gemini-3.1-flash-lite';
   }
 }
 

@@ -103,6 +103,10 @@ export default function ChatPage() {
       setMessages((prev) => [...prev, { id: `a-${Date.now()}`, role: 'assistant', body: reply, isAiGenerated: true, createdAt: new Date().toISOString() }]);
       if (data.aiUnavailable) setAiUnavailable(true);
       else setAiUnavailable(false);
+      if (data.lead && !data.lead.alreadyExisted) {
+        const quoteStr = data.quote ? ` · osnutek ponudbe ${data.quote.quoteNumber}` : '';
+        toast.success(`Povpraševanje shranjeno: ${data.lead.title}${quoteStr}`);
+      }
     } catch (err: any) {
       const msg = err?.response?.data?.error ?? 'Napaka pri pošiljanju.';
       toast.error(msg);
