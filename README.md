@@ -59,8 +59,10 @@ See `.env.local.example`: `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `JWT_R
 - Schema: `migrations/0001_init.sql` — run against the Vercel-hosted Neon Postgres (SQL editor) — idempotent, safe to re-run.
 - Seed: `npm run seed` (idempotent; requires `ADMIN_PASSWORD` — there is no default password).
 - One-call protected setup: `POST /api/setup` — runs the migration + seed in one call.
-  Protected by `SETUP_TOKEN` (env): wrong/missing token → `401`; `ADMIN_PASSWORD` missing → `400` (no admin is created);
-  admin already exists → `200 { status: 'already_set_up' }` (self-disables); otherwise → `201 { status: 'set_up' }`.
+  Protected by `SETUP_TOKEN` (env): wrong/missing token → `401`; `ADMIN_PASSWORD` missing → `400` (nothing is created or updated);
+  admin already exists → `200 { status: 'admin_reset' }` — the admin password is refreshed from `ADMIN_PASSWORD`
+  and the email is updated from `ADMIN_EMAIL` when it differs (existing sessions are revoked);
+  otherwise → `201 { status: 'set_up' }` — company + admin + demo data are seeded (requires `ADMIN_EMAIL`).
   The `SETUP_TOKEN` is read from the environment, never committed.
 - Without a configured `DATABASE_URL`, the app still runs `/demo` and `/login` (the supported MVP test path).
 - Postgres free tier costs money only after the free envelope — no payment card required for MVP.
